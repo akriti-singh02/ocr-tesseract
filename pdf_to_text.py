@@ -50,12 +50,12 @@ def main():
         if pdf_text.find_tesseract(a.tesseract):
             missing = set(pdf_text.tesseract_codes(langs).split("+")) - pdf_text.installed_packs()
             if missing:
-                sys.exit(f"Tesseract is missing language pack(s): {', '.join(sorted(missing))}. See HOWTO.md.")
+                sys.exit(f"Tesseract is missing language pack(s): {', '.join(sorted(missing))}. See README.md.")
             can_ocr = True
         elif a.ocr == "always":
-            sys.exit("Tesseract not found. Install it (see HOWTO.md) or pass --tesseract \"path\\to\\tesseract.exe\"")
+            sys.exit("Tesseract not found. Install it (see README.md) or pass --tesseract \"path\\to\\tesseract.exe\"")
         else:
-            print("Note: Tesseract is not installed, so scanned pages cannot be read. See HOWTO.md.")
+            print("Note: Tesseract is not installed, so scanned pages cannot be read. See README.md.")
 
     src = Path(a.input)
     if src.is_dir():

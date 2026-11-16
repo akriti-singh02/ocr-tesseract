@@ -17,7 +17,7 @@ Examples:
   python extract_tables_images.py folder_of_pdfs --pages 1-5
   python extract_tables_images.py book.pdf --no-ocr     (PDF already has real text)
 
-Needs: pip install -r requirements-docling.txt   (and Tesseract with the language packs)
+Needs: python -m pip install -r requirements.txt   (and Tesseract with the language packs)
 The first run downloads Docling's layout and table models from huggingface.co.
 """
 

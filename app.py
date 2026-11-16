@@ -115,7 +115,7 @@ else:
     if "No module named 'sentence_transformers'" in problem:
         st.sidebar.warning("LaBSE is not installed, so the much weaker offline scorer is used. This is expected "
                            "on the free online version; for better alignment run the app on a computer that has "
-                           "it:\n\n`python -m pip install -r requirements-full.txt`")
+                           "it:\n\n`python -m pip install -r requirements.txt`")
     else:
         st.sidebar.warning("LaBSE is installed but cannot start, so the much weaker offline scorer is used. "
                            "Usually a version clash; fix it in a command window, then restart the app:\n\n"
@@ -147,7 +147,7 @@ if assets.available():
 else:
     want_assets = False
     st.sidebar.caption("To also get tables (tables.md) and pictures (images.zip) in the download, install "
-                       "Docling and restart the app:\n\n`python -m pip install -r requirements-docling.txt`")
+                       "Docling and restart the app:\n\n`python -m pip install -r requirements.txt`")
 
 exe, packs = tesseract_status()
 st.sidebar.markdown("---")
@@ -155,7 +155,7 @@ if exe:
     st.sidebar.success("Tesseract OCR found")
 else:
     st.sidebar.warning("Tesseract is not installed: only PDFs that already contain text will work. "
-                       "See HOWTO.md to install it.")
+                       "See README.md to install it.")
 
 # ------------------------------------------------------------------ step 1: dataset type
 st.title("📄 PDF to dataset")
@@ -216,7 +216,7 @@ for d in docs_in:
 missing = sorted(needed - packs) if exe else []
 if missing and ocr_mode != "never":
     st.warning(f"Tesseract is missing language pack(s): {', '.join(missing)}. Scanned pages in these "
-               "languages cannot be read. See HOWTO.md.")
+               "languages cannot be read. See README.md.")
 for p in problems:
     st.info(p)
 if kind != "monolingual" and model == "offline" and not labse_ok():
