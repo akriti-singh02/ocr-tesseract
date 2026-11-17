@@ -12,7 +12,6 @@ threshold, merges, differing numbers, wrong script etc. are marked needs_manual_
 """
 
 import io
-import zipfile
 import regex
 
 import pdf_text
@@ -433,17 +432,6 @@ def to_csv(rows):
         w.writeheader()
         w.writerows(rows)
     return "﻿" + buf.getvalue()
-
-
-def to_zip(name, documents, tables, texts):
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr(f"{name}/documents.csv", to_csv(documents))
-        for title, rows in tables.items():
-            z.writestr(f"{name}/{title.lower().replace(' ', '_')}.csv", to_csv(rows))
-        for doc_id, txt in texts.items():
-            z.writestr(f"{name}/text/{doc_id}.txt", "﻿" + txt)
-    return buf.getvalue()
 
 
 # ----------------------------------------------------------------------------- whole run

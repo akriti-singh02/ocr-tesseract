@@ -125,13 +125,14 @@ On Windows you can simply double-click **`run_app.bat`** instead.
 
 | File | Contents |
 |---|---|
-| `<name>.xlsx` | The dataset as an Excel workbook, with a README sheet |
-| `*.csv` | The same tables as CSV files |
+| `<name>.xlsx` | The dataset as an Excel workbook (with a README and Documents sheet) |
+| `<name>.csv` | The same dataset as one CSV file |
 | `text/` | The full text read from each PDF |
 | `tables.md` | Every table in the PDFs as Markdown, numbered Table 1, Table 2 ... |
 | `images.zip` | Every picture, named `image_1.png`, `image_2.png` ... in page order |
 
-Logos and icons that repeat on every page are kept only once.
+Text inside a table goes only to `tables.md`, not into the dataset, so table cells are not mixed
+into sentences. Logos and icons that repeat on every page are kept only once.
 
 ---
 
@@ -169,6 +170,7 @@ and `out/book/images.zip`.
 | *Missing language pack(s): ori* | Run the Tesseract installer again and tick that language. |
 | *LaBSE is not installed* | Activate `.venv`, then run `python -m pip install -r requirements.txt` again. |
 | *No such file: requirements.txt* | Your terminal is not in the project folder. `cd` into it first. |
+| Sentences run together | A `\|` in the text always ends a sentence (in Odia, Hindi, Assamese it becomes `।`). |
 | Odia / Assamese text has wrong letters | Choose *OCR every page* and set OCR sharpness to 400. |
 | Tables or pictures could not be read | The first run needs internet to fetch Docling's models. Connect and build again. |
 | `streamlit` is not recognised | The environment is not active. Run the activate command from Step 2. |

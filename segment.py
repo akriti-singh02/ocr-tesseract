@@ -15,11 +15,22 @@ END = r"[.?!।॥]"
 # (ମି.ଲି. = ml, ई. पू. = BC, ড. = Dr), so "." ends a sentence only after a real word.
 DANDA_LANGS = {"hi", "or", "bn", "as", "pa", "sa", "ne", "mai", "doi", "mni"}
 
+# A vertical bar "|" is either a danda typed or OCR'd as a bar, or a table border / cell divider.
+PIPES = regex.compile(r"\s*[|¦｜](?:\s*[|¦｜])*\s*")
+
+
 def split_sentences(text, lang_iso="en"):
     """Cut after an end mark followed by a space (or the end of the text), except after
-    abbreviations, initials like 'R.' or '(L.)', and decimals ('2.5' has no space, never splits)."""
-    text = " ".join(text.split())
+    abbreviations, initials like 'R.' or '(L.)', and decimals ('2.5' has no space, never splits).
+    "|" always ends a sentence: in danda languages it becomes "।" ("||" -> "॥"), elsewhere it is
+    dropped and the text on each side becomes a separate piece."""
     danda = lang_iso in DANDA_LANGS
+    if PIPES.search(text):
+        if danda:
+            text = PIPES.sub(lambda m: "॥ " if len(regex.findall(r"[|¦｜]", m.group())) > 1 else "। ", text)
+        else:
+            return [s for piece in PIPES.split(text) for s in split_sentences(piece, lang_iso)]
+    text = " ".join(text.split())
     out, start = [], 0
     for m in regex.finditer(rf"{END}+[\"'”’)\]]*(?=\s|$)", text):
         end = m.end()
@@ -54,3 +65,5 @@ if __name__ == "__main__":
     print(split_sentences("Pennisetum glaucum (L.) R. Br. is grown e.g. in Rajasthan. Yield is 2.5 t/ha. Sow approx. 4 kg/ha!"))
     print(split_sentences("इष्टतम तापमान 20° से. से 28° से. होता है। इष्टतम वर्षा 35 - 50 सेमी होती है। क्या यह सही है?", "hi"))
     print(split_sentences("ଓଡ଼ିଶା ଭାରତର ଏକ ସୁନ୍ଦର ରାଜ୍ୟ। ଭୁବନେଶ୍ୱର ଏହାର ରାଜଧାନୀ।", "or"))
+    print(split_sentences("ଓଡ଼ିଶା ଭାରତର ଏକ ସୁନ୍ଦର ରାଜ୍ୟ | ଭୁବନେଶ୍ୱର ଏହାର ରାଜଧାନୀ|କଟକ ଏକ ସହର ||", "or"))
+    print(split_sentences("Name | Age | Village Rice yield is 2.5 t/ha. Good", "en"))

@@ -59,7 +59,8 @@ def build_converter(langs=("ori", "eng"), ocr=True, scale=2.0):
 def find(pdf, converter, name="document.pdf", pages=None, min_size=40, keep_duplicates=False):
     """Tables and pictures of one PDF, in page order.
     pdf: path or bytes. pages: set of page numbers (1-based) to keep, None = all.
-    Returns (tables, images): tables = [{"page", "markdown"}], images = [{"page", "image" (PIL)}]."""
+    Returns (tables, images): tables = [{"page", "markdown", "bbox"}], images = [{"page", "image" (PIL)}].
+    bbox: where the table sits, as fractions of the page width/height (left, top, right, bottom)."""
     from docling.datamodel.base_models import DocumentStream
     from docling_core.types.doc import PictureItem, TableItem
 
@@ -75,7 +76,7 @@ def find(pdf, converter, name="document.pdf", pages=None, min_size=40, keep_dupl
         if isinstance(item, TableItem):
             md = item.export_to_markdown(doc=doc).strip()
             if md:
-                tables.append({"page": page, "markdown": md})
+                tables.append({"page": page, "markdown": md, "bbox": _page_fractions(doc, item)})
         elif isinstance(item, PictureItem):
             img = item.get_image(doc)
             if img is None or min(img.size) < min_size:
@@ -86,6 +87,43 @@ def find(pdf, converter, name="document.pdf", pages=None, min_size=40, keep_dupl
             seen.add(key)
             images.append({"page": page, "image": img})
     return tables, images
+
+
+def _page_fractions(doc, item):
+    if not item.prov or item.prov[0].page_no not in doc.pages:
+        return None
+    prov = item.prov[0]
+    size = doc.pages[prov.page_no].size
+    box = prov.bbox.to_top_left_origin(page_height=size.height)
+    return (box.l / size.width, box.t / size.height, box.r / size.width, box.b / size.height)
+
+
+def remove_table_text(pages, tables, min_overlap=0.5):
+    """Drop the text boxes that lie inside a table, so a table's content appears only in tables.md
+    and not again as sentences. pages: output of pdf_text.extract (changed in place).
+    A box is dropped when at least min_overlap of its area is inside a table. Returns boxes dropped."""
+    by_page = {}
+    for t in tables:
+        if t.get("bbox"):
+            by_page.setdefault(t["page"], []).append(t["bbox"])
+    dropped = 0
+    for p in pages:
+        areas = by_page.get(p["page"])
+        if not areas or not p.get("blocks"):
+            continue
+        keep = []
+        for b in p["blocks"]:
+            x0, y0, x1, y1 = b["bbox"]
+            size = max(1e-9, (x1 - x0) * (y1 - y0))
+            inside = sum(max(0, min(x1, t[2]) - max(x0, t[0])) * max(0, min(y1, t[3]) - max(y0, t[1]))
+                         for t in areas)
+            if inside / size >= min_overlap:
+                dropped += 1
+            else:
+                keep.append(b)
+        p["blocks"] = keep
+        p["text"] = "\n\n".join(b["text"] for b in keep)
+    return dropped
 
 
 def tables_markdown(tables, title="Tables"):

@@ -3,6 +3,7 @@
 Run:  streamlit run app.py
 """
 
+import copy
 import hashlib
 import io
 import zipfile
@@ -53,16 +54,21 @@ def find_assets(data, name, lang, pages, can_ocr):
     return store[key]
 
 
+def main_table(tables):
+    """The table the dataset is about: Sentences (monolingual), the pairs (parallel) or Multilingual."""
+    return "Multilingual" if "Multilingual" in tables else next((t for t in tables if t != "Sentences"), "Sentences")
+
+
 def bundle(out):
-    """One zip: Excel workbook, CSV files, text, tables.md and images.zip."""
+    """One zip: the dataset as Excel and as CSV, the text of each PDF, tables.md and images.zip."""
     buf = io.BytesIO()
     name = out["name"]
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(f"{name}/{name}.xlsx",
                    dataset.to_xlsx(name, out["kind"], out["documents"], out["tables"], out["settings"]))
-        with zipfile.ZipFile(io.BytesIO(dataset.to_zip(name, out["documents"], out["tables"], out["texts"]))) as csvs:
-            for item in csvs.infolist():
-                z.writestr(item, csvs.read(item))
+        z.writestr(f"{name}/{name}.csv", dataset.to_csv(out["tables"][main_table(out["tables"])]))
+        for doc_id, txt in out["texts"].items():
+            z.writestr(f"{name}/text/{doc_id}.txt", "\ufeff" + txt)
         if out.get("pdf_tables") is not None:
             z.writestr(f"{name}/tables.md", assets.tables_markdown(out["pdf_tables"], f"{name}: tables"))
             z.writestr(f"{name}/images.zip", assets.images_zip(out["pdf_images"]))
@@ -258,6 +264,11 @@ if st.button("Build dataset", type="primary", disabled=bool(problems)):
                     continue
                 pdf_tables += [{**x, "source": f"D{k} {doc['name']}"} for x in t]
                 pdf_images += im
+                if t:   # a table's text goes to tables.md only, not also into the sentences
+                    doc["pages"] = copy.deepcopy(doc["pages"])   # keep the cached reading intact
+                    dropped = assets.remove_table_text(doc["pages"], t)
+                    if dropped:
+                        st.write(f"Document {k}: left out {dropped} text box(es) inside tables (they are in tables.md).")
         if kind != "monolingual":
             st.write("Splitting into sentences and aligning" + (" (the first run downloads the model)..."
                                                                  if model != "offline" else "..."))
@@ -279,7 +290,7 @@ out = st.session_state.get("out")
 if out:
     st.subheader("4. Your dataset")
     tables, documents = out["tables"], out["documents"]
-    main = "Multilingual" if "Multilingual" in tables else next((t for t in tables if t != "Sentences"), "Sentences")
+    main = main_table(tables)
     rows = tables[main]
     flagged = sum(r.get("needs_manual_review") == "Yes" for r in rows)
     c = st.columns(4)
@@ -292,7 +303,7 @@ if out:
     d[0].download_button("⬇️ Download dataset (.zip)", bundle(out), f"{out['name']}.zip", "application/zip",
                          type="primary")
     with d[1]:
-        inside = "Excel workbook, CSV files, text"
+        inside = f"{out['name']}.xlsx, {out['name']}.csv, the text of each PDF"
         if out.get("pdf_tables") is not None:
             inside += (f", tables.md ({len(out['pdf_tables'])} tables)"
                        f" and images.zip ({len(out['pdf_images'])} pictures)")
