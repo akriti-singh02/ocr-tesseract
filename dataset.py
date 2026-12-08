@@ -70,21 +70,96 @@ def is_noise(s):
     return total == 0 or sum(len(t) for t in tokens if WORD.fullmatch(t)) < 0.5 * total
 
 
+ENDS = regex.compile(r"[.?!।॥|:;][\"'”’)\]]*\s*$")       # text that ends a sentence
+STOPS = regex.compile(r"[.?!।॥|][\"'”’)\]]*\s*$")        # ... with a full stop or danda
+
+
+def _lines(text):
+    return [l.strip() for l in text.splitlines() if l.strip()]
+
+
+def _glyphs(s):
+    return len(regex.findall(r"\X", s))
+
+
+def _runs_on(text):
+    """Body text cut off at the bottom of a column or page: several lines, no end mark, and the last
+    line about as long as the others (a paragraph's real last line is usually shorter)."""
+    lines = _lines(text)
+    if len(lines) < 2 or ENDS.search(lines[-1]):
+        return False
+    widths = sorted(_glyphs(l) for l in lines[:-1])
+    mid = widths[len(widths) // 2]
+    return mid >= 15 and _glyphs(lines[-1]) >= 0.75 * mid      # prose lines, not a list or contents page
+
+
+def _is_label(text):
+    """A heading, byline, running header or page number: one short line with no full stop / danda."""
+    lines = _lines(text)
+    return len(lines) == 1 and len(lines[0].split()) <= 10 and not STOPS.search(lines[0])
+
+
+def _skippable(label, pk, nxt):
+    """A label that may sit between the two halves of a sentence: a running header, footer or page
+    number (top or bottom margin), or a byline above the next column on the same page. Any other
+    heading starts something new."""
+    (pl, bl), (pj, bj) = label, nxt
+    if bl["bbox"] and (bl["bbox"][1] < 0.14 or bl["bbox"][1] > 0.84):
+        return True
+    return (bl["bbox"] and pl == pj == pk and bl["bbox"][3] <= bj["bbox"][1]
+            and min(bl["bbox"][2], bj["bbox"][2]) > max(bl["bbox"][0], bj["bbox"][0]))
+
+
+def _continuations(boxes):
+    """boxes: [(page_no, block)] in reading order. Returns {k: j} where box j carries on the sentence
+    box k leaves unfinished: j is the next box that is not a label (only page furniture and bylines may
+    sit between), and is the top of the next column (beside box k and starting higher) or of the next
+    page. It must not start with a bullet."""
+    out = {}
+    for k, (pk, bk) in enumerate(boxes):
+        if not bk["bbox"] or not _runs_on(bk["text"]):
+            continue
+        j = k + 1
+        while j < len(boxes) and j - k <= 4 and _is_label(boxes[j][1]["text"]):
+            j += 1
+        if j >= len(boxes) or j - k > 4:
+            continue
+        pj, bj = boxes[j]
+        if not bj["bbox"] or BULLET.match(bj["text"]):
+            continue
+        if not all(_skippable(boxes[m], pk, boxes[j]) for m in range(k + 1, j)):
+            continue
+        next_column = pj == pk and bj["bbox"][1] < bk["bbox"][1] and bj["bbox"][0] >= bk["bbox"][2] - 0.01
+        if pj == pk + 1 or next_column:
+            out[k] = j
+    return out
+
+
 def sentences(doc_no, lang, pages):
-    """pages: output of pdf_text.extract. Returns sentence rows with ids like D1-OR-00012."""
+    """pages: output of pdf_text.extract. Returns sentence rows with ids like D1-OR-00012.
+    A sentence that runs from the bottom of one column (or page) into the next is kept whole, in the
+    box where it starts; headings and bylines in between stay separate rows after it."""
     iso = ISO[lang]
     seg = SCRIPT_ISO.get(pdf_text.LANGUAGES[lang][1], "en")
-    rows = []
+    boxes, cut = [], []                 # cut: sentences of each box, in order
     for p in pages:
         blocks = p.get("blocks") or [{"text": p["text"], "bbox": None}]
         for bi, b in enumerate(blocks, 1):
-            for para in paragraphs(b["text"]):
-                for s in split_sentences(normalise(para, seg), seg):
-                    if is_text(s) and not (p["method"] == "OCR" and is_noise(s)):
-                        rows.append({"sentence_id": f"D{doc_no}-{iso.upper()}-{len(rows) + 1:05d}",
-                                     "document_id": f"D{doc_no}", "language": lang, "page": p["page"],
-                                     "box": f"{p['page']}.{bi}", "bbox": b["bbox"],
-                                     "method": p["method"], "text": s})
+            boxes.append((p["page"], b))
+            cut.append((p, bi, b, [s for para in paragraphs(b["text"])
+                                   for s in split_sentences(normalise(para, seg), seg)]))
+    for k, j in _continuations(boxes).items():
+        head, tail = cut[k][3], cut[j][3]
+        if head and tail and not ENDS.search(head[-1]):
+            head[-1] += " " + tail.pop(0)
+    rows = []
+    for p, bi, b, sents in cut:
+        for s in sents:
+            if is_text(s) and not (p["method"] == "OCR" and is_noise(s)):
+                rows.append({"sentence_id": f"D{doc_no}-{iso.upper()}-{len(rows) + 1:05d}",
+                             "document_id": f"D{doc_no}", "language": lang, "page": p["page"],
+                             "box": f"{p['page']}.{bi}", "bbox": b["bbox"],
+                             "method": p["method"], "text": s})
     return rows
 
 
