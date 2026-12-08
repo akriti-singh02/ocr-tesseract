@@ -10,7 +10,9 @@ Odia, Assamese, Hindi, English, Bengali, Santali, Bodo, Garo and more.
 - Splits the text into sentences and, for two or more languages, pairs each sentence with its
   translation using **LaBSE / BGE-M3**.
 - Finds every **table** and **picture** in the PDFs with **Docling**.
-- Hands you one zip with the Excel workbook, CSV files, extracted text, `tables.md` and `images.zip`.
+- Hands you one zip with the Excel workbook, CSV files, extracted text, the tables (Markdown, Excel or CSV)
+  and `images.zip`.
+- Or gets **only the tables**, **only the pictures**, or both, without reading the rest of the PDF.
 
 Everything runs on your own computer.
 
@@ -106,6 +108,11 @@ On Windows you can simply double-click **`run_app.bat`** instead.
 
 ## Use the app
 
+First choose **what you want to get from the PDFs**: *Whole content* or
+[only tables or pictures](#only-tables-or-pictures).
+
+### Whole content
+
 1. **Choose the settings** in the sidebar
    - **How to read pages:** *Automatic* suits most PDFs. Pick *OCR every page* if the text comes out wrong.
    - **Pages:** leave empty for the whole PDF, or type e.g. `1-5, 8`.
@@ -128,11 +135,38 @@ On Windows you can simply double-click **`run_app.bat`** instead.
 | `<name>.xlsx` | The dataset as an Excel workbook (with a README and Documents sheet) |
 | `<name>.csv` | The same dataset as one CSV file |
 | `text/` | The full text read from each PDF |
-| `tables.md` | Every table in the PDFs as Markdown, numbered Table 1, Table 2 ... |
+| `tables.md`, `tables.xlsx` or `tables/` | Every table in the PDFs, in the format picked under **Save tables as** (see [Table formats](#table-formats)) |
 | `images.zip` | Every picture, named `image_1.png`, `image_2.png` ... in page order |
 
-Text inside a table goes only to `tables.md`, not into the dataset, so table cells are not mixed
+Text inside a table is saved only with the tables, not into the dataset, so table cells are not mixed
 into sentences. Logos and icons that repeat on every page are kept only once.
+
+### Only tables or pictures
+
+No dataset is built and no sentences are aligned, so this is quicker. Docling must be installed.
+
+1. Choose one:
+   - *Only tables:* pick each PDF's language, because the words inside tables are read with Tesseract.
+   - *Only pictures:* the fastest choice. It needs no language, OCR or Tesseract.
+   - *Tables and pictures:* both, without the text.
+2. Choose how many documents (up to 20) and upload the PDFs. **Pages** in the sidebar works here too;
+   settings that are not used are greyed out.
+3. Press the **Get ...** button, check the preview, pick a format under **Save tables as**, and
+   download the tables and / or `<name>_images.zip`. If one PDF cannot be read, the app says which one and still gives you the rest.
+
+### Table formats
+
+Pick one under **Save tables as**, next to the download button. You can change it and download
+again without reading the PDFs again.
+
+| Format | What you get |
+|---|---|
+| Markdown | One file with every table, numbered Table 1, Table 2 ... |
+| Excel | One workbook: a sheet per table, and a *Contents* sheet with each table's PDF and page |
+| CSV | One file per table (`table_1.csv` ...), zipped when there is more than one |
+
+The text of a merged cell is repeated in every cell it covers. In Excel, plain numbers are saved as
+numbers; values that would change (such as `007`, `1.10` or `1,200`) stay as text.
 
 ---
 
@@ -146,10 +180,14 @@ python pdf_to_text.py folder_of_pdfs --lang assamese    # every PDF in a folder
 python pdf_to_text.py --list                            # all supported languages
 
 python extract_tables_images.py book.pdf -o out         # tables and pictures only
+python extract_tables_images.py book.pdf --only tables
+python extract_tables_images.py book.pdf --only pictures
+python extract_tables_images.py book.pdf --only tables --table-format excel    # or csv, md
 ```
 
 `extract_tables_images.py` writes `out/book/tables.md`, one file per table in `out/book/tables/`,
-and `out/book/images.zip`.
+and `out/book/images.zip` (with `--only`, just the files you asked for).
+`--table-format excel` writes `tables.xlsx` instead of the Markdown files; `csv` writes `tables/table_1.csv` ...
 
 ---
 

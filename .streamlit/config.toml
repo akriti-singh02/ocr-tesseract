@@ -1,0 +1,6 @@
+[server]
+# Streamlit's file watcher inspects every loaded module on each rerun. With transformers installed
+# that triggers lazy imports from the watcher thread, which races the app's own import of
+# sentence-transformers / scikit-learn and fails with KeyError: '__reduce_cython__'.
+# Turning it off means code edits need a manual app restart (or "Rerun" after saving).
+fileWatcherType = "none"
